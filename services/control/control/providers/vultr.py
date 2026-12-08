@@ -23,9 +23,14 @@ class Vultr:
         self.poll = poll
         self._os_id: int | None = None
 
-    async def call(self, method: str, path: str, body: dict | None = None) -> dict:
+    async def call(
+        self, method: str, path: str, body: dict | None = None, timeout: float | None = None
+    ) -> dict:
+        extra = {"timeout": timeout} if timeout else {}
         try:
-            r = await self.http.request(method, API + path, json=body, headers=self.headers)
+            r = await self.http.request(
+                method, API + path, json=body, headers=self.headers, **extra
+            )
         except httpx.HTTPError as e:
             raise CloudError(f"Vultr not reachable: {type(e).__name__}") from None
         if r.status_code >= 400:
@@ -109,7 +114,10 @@ class Vultr:
     # ---------- VM ----------
 
     async def create_instance(self, m: Machine, user_data: str) -> str:
-        avail = (await self.call("GET", f"/regions/{m.region}/availability"))["available_plans"]
+        # with an API key Vultr takes 30-45 s to answer this one (Dec 2026)
+        avail = (await self.call("GET", f"/regions/{m.region}/availability", timeout=90))[
+            "available_plans"
+        ]
         if m.plan not in avail:
             raise CloudError(f"Vultr has no {m.plan} left in {m.region} right now")
         body = {
