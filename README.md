@@ -43,7 +43,7 @@ Free, with plain Wine: no CrossOver needed. Made on an Apple Silicon Mac (M4, ma
    ```
 
 3. Type the setup password when asked, then wait (~17 GB download, ~35 GB free disk space needed while installing). If it stops, run the same command again, it continues where it left off
-4. Start the game with **IW4x.command** on your Desktop (the first time: right-click → Open)
+4. Start the game with the **IW4x** icon on your Desktop or in Launchpad. What the game prints goes to `~/Games/iw4x/iw4x.log`
 
 Everything goes into `~/Games/iw4x` (change it with `--dir`): Wine itself ([Gcenx's build](https://github.com/Gcenx/macOS_Wine_builds), downloaded by the setup), the Wine prefix, winetricks and the game. The setup also installs Rosetta 2 and `cabextract` (with Homebrew, which it installs first if it's missing: that asks for your Mac password).
 

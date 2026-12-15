@@ -8,7 +8,7 @@
 #   4. configures it: fresh profile, fullscreen at native resolution, shared game
 #      settings (config/client.cfg)
 #   5. installs the custom maps + bots pack (install-maps.sh)
-#   6. creates an IW4x.command on the Desktop that updates IW4x and starts the game
+#   6. creates an IW4x app (Desktop, Launchpad) that updates IW4x and starts the game
 #
 # IW4x's Windows launcher, under the same Wine, brings IW4x to the latest
 # release before every start (as the Mac and Windows shortcuts and the servers do), then the
@@ -631,13 +631,51 @@ while pgrep -f 'iw4x-launcher\.exe' >/dev/null; do sleep 1; done
 exec wine iw4x.exe +exec client_tweaks.cfg "\$@"
 EOF
 chmod +x "$launcher"
-ln -sf "$launcher" "$HOME/Desktop/IW4x.command"
-ok "created IW4x.command on the Desktop (starts $launcher)"
+
+# IW4x.app in ~/Applications (Launchpad, Spotlight) with the IW4x icon, and a Desktop link to
+# it: starts the game without a Terminal window, what the starter prints goes to iw4x.log
+app="$HOME/Applications/IW4x.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cat > "$app/Contents/MacOS/IW4x" <<EOF
+#!/bin/bash
+exec "$launcher" > "$DIR/iw4x.log" 2>&1
+EOF
+chmod +x "$app/Contents/MacOS/IW4x"
+cat > "$app/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>IW4x</string>
+  <key>CFBundleExecutable</key><string>IW4x</string>
+  <key>CFBundleIdentifier</key><string>local.iw4x-friends.iw4x</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>IW4x</string>
+</dict>
+</plist>
+EOF
+icon_png="$GAME/main/iw4x/stage/images/icon.png"
+if [[ -f "$icon_png" ]]; then
+  iconset="$DIR/.IW4x.iconset"
+  rm -rf "$iconset"; mkdir "$iconset"
+  for s in 16 32 128 256; do
+    sips -z $s $s "$icon_png" --out "$iconset/icon_${s}x${s}.png" >/dev/null
+    (( s <= 128 )) && sips -z $(( s * 2 )) $(( s * 2 )) "$icon_png" --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$iconset" -o "$app/Contents/Resources/IW4x.icns" || warn "couldn't make the app icon, IW4x.app works without it"
+  rm -rf "$iconset"
+fi
+touch "$app"   # Finder picks up the new icon
+# the Desktop link of earlier setups (a Terminal script) is replaced by the app
+[[ -L "$HOME/Desktop/IW4x.command" ]] && rm -f "$HOME/Desktop/IW4x.command"
+ln -sfn "$app" "$HOME/Desktop/IW4x.app"
+ok "created IW4x.app (Desktop, Launchpad) that starts $launcher"
 
 # ---------------------------------------------------------------- done
 step "Done"
 cat <<EOF
-    Start the game:   double-click IW4x.command on the Desktop, or run: $launcher
+    Start the game:   double-click IW4x on the Desktop (or in Launchpad), or run: $launcher
 
     Join a LAN game:  Server Browser > LAN tab,
                       or press ~ and type:  connect <server-ip>:28960
@@ -646,4 +684,4 @@ cat <<EOF
 EOF
 
 read -rp "    Start IW4x now? [Y/n] " start || start=n
-[[ "$start" =~ ^[Nn] ]] || open -a Terminal "$launcher"
+[[ "$start" =~ ^[Nn] ]] || open "$app"
