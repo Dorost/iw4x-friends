@@ -27,6 +27,8 @@ Zips in your **Downloads** folder (or the folder you run setup from) are found a
 4. Click **Yes** if Windows asks to install DirectX, and **Allow** if the firewall asks about `iw4x.exe`
 5. Start the game with the **IW4x** icon on your Desktop
 
+On a laptop with two graphics chips, the setup makes the game use the fast one (same as Settings → System → Display → Graphics → High performance).
+
 Only need the custom maps and bots? Run `powershell -ExecutionPolicy Bypass -File install-maps.ps1` instead.
 
 ### Mac
@@ -77,6 +79,8 @@ On an x86_64 PC with a Vulkan graphics driver. The game runs in Wine with DXVK; 
 
 3. Type your own password if it asks to install Wine, then the setup password, and wait (~17 GB). If it stops, run the same command again, it continues where it left off. Short on disk space? Download `mw.zip` to another drive and add `--zip /path/to/mw.zip`
 4. Start the game with **IW4x** in your app menu
+
+For a bit more speed, install Feral GameMode (`gamemode` in most distros): the IW4x starter then runs the game with it, which puts the CPU in performance mode while you play.
 
 It installs into `~/Games/iw4x` (change it with `--dir`). Only need the custom maps and bots? Run `bash install-maps.sh --dir ~/Games/iw4x/game` instead.
 
