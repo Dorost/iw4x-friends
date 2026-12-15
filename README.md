@@ -9,7 +9,7 @@ Play Modern Warfare 2 ([IW4x](https://iw4x.io)) with friends, on Windows, Mac or
 ## Install the game
 
 From whoever invites you:
-- the two setup files for your system, in the same folder: [`scripts/windows/`](scripts/windows) `setup.ps1` + `install-maps.ps1`, or [`scripts/mac/`](scripts/mac) `setup.sh` + `install-maps.sh`, or on Linux [`scripts/linux/setup-game.sh`](scripts/linux/setup-game.sh) + [`scripts/mac/install-maps.sh`](scripts/mac/install-maps.sh)
+- the two setup files for your system, in the same folder: [`scripts/windows/`](scripts/windows) `setup.ps1` + `install-maps.ps1`, or [`scripts/mac/`](scripts/mac) `setup-wine.sh` + `install-maps.sh`, or on Linux [`scripts/linux/setup-game.sh`](scripts/linux/setup-game.sh) + [`scripts/mac/install-maps.sh`](scripts/mac/install-maps.sh)
 - the **setup password**, or the files themselves: `mw.zip` and `mw2-iw4x-maps-bots.zip`
 
 Zips in your **Downloads** folder (or the folder you run setup from) are found automatically. Otherwise the setup asks for the password and downloads them. Press Enter at the password prompt to paste a download link or the path to a zip instead (or drag the zip file into the window).
@@ -31,18 +31,38 @@ Only need the custom maps and bots? Run `powershell -ExecutionPolicy Bypass -Fil
 
 ### Mac
 
+Free, with plain Wine: no CrossOver needed. Made on an Apple Silicon Mac (M4, macOS 26).
+
 1. Open **Terminal** (Spotlight → type "Terminal") and go to the folder with the setup files, e.g. `cd ~/Downloads`
 2. Run:
 
    ```sh
-   zsh setup.sh
+   bash setup-wine.sh
    ```
 
-3. Type the setup password when asked, then wait (~17 GB). If it stops, run the same command again, it continues where it left off
-4. If CrossOver opens, choose **Try Now**, then go back to Terminal and press Enter
-5. Start the game with the **IW4x** icon on your Desktop
+3. Type the setup password when asked, then wait (~17 GB download, ~35 GB free disk space needed while installing). If it stops, run the same command again, it continues where it left off
+4. Start the game with **IW4x.command** on your Desktop (the first time: right-click → Open)
 
-Only need the custom maps and bots? Run `bash install-maps.sh` instead.
+Everything goes into `~/Games/iw4x` (change it with `--dir`): Wine itself ([Gcenx's build](https://github.com/Gcenx/macOS_Wine_builds), downloaded by the setup), the Wine prefix, winetricks and the game. The setup also installs Rosetta 2 and `cabextract` (with Homebrew, which it installs first if it's missing: that asks for your Mac password).
+
+What it sets up for speed, on top of the lowest graphics preset every player gets: fullscreen at the Mac's "looks like" resolution instead of Retina (4x fewer pixels), 8 GB video memory for Wine's Direct3D (Wine guesses too low on Apple Silicon and stutters) and threaded drawing. Still slow? Press `~` in the game and type `r_mode 1280x832`.
+
+The first start:
+- IW4x updates itself first. A `wine: could not load kernel32.dll` line while the launcher replaces itself is harmless, and so are the `[mvk-info]` lines
+- an **IW4x - Converting fastfiles** window converts the maps once (244 files, a few minutes)
+
+Only need the custom maps and bots? Run `bash install-maps.sh --dir ~/Games/iw4x/game` instead.
+
+#### With CrossOver
+
+The older Mac setup runs the game in [CrossOver](https://www.codeweavers.com/crossover) (paid, with a free trial). Hosting a server on a Mac ([below](#on-a-mac-or-windows-pc)) still uses it.
+
+1. In Terminal, in the folder with `setup.sh` + `install-maps.sh`, run `zsh setup.sh`
+2. Type the setup password when asked, then wait (~17 GB). If it stops, run the same command again
+3. If CrossOver opens, choose **Try Now**, then go back to Terminal and press Enter
+4. Start the game with the **IW4x** icon on your Desktop
+
+Only the custom maps and bots: `bash install-maps.sh`.
 
 ### Linux
 
