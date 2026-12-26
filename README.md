@@ -66,6 +66,19 @@ The **IW4x** icon updates IW4x before every start, so you play the same version 
 
 The maps don't update by themselves. When the maps + bots pack changes, run the setup once more (or only `install-maps`, see above): it downloads the new pack (~2 GB) and skips everything else. Since November 2026 the pack has MW2's 10 DLC maps (Stimulus: Bailout, Salvage, Storm, Overgrown, Crash; Resurgence: Carnival, Fuel, Strike, Trailer Park, Vacant). Without them you can't join a server while it plays one of those.
 
+"You do not have this map" on a DLC map, or are your custom maps gone? IW4x became 64-bit in November 2026 and looks for the DLC maps in another folder, and older copies of `install-maps` delete the custom maps there. Close the game (and stop the server, if you run one) and run the current version straight from GitHub, not a copy you saved before. It moves the DLC maps without a new download.
+
+- Windows, in PowerShell:
+  ```powershell
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/windows/install-maps.ps1)))
+  ```
+- Mac and Linux:
+  ```bash
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)" install-maps
+  ```
+
+If it says something is not installed, or a custom map is missing, run the same command with ` -Force` (Windows) or ` --force` (Mac and Linux) at the end: it downloads the pack again. Then delete the setup files and `install-maps` you saved before December 2026, or download them again: the old ones delete the custom maps on every run.
+
 ## Joining a game
 
 In the game, open **Server Browser → LAN** for a server on your network. For any server (LAN or internet), press `~` and type:
@@ -195,7 +208,7 @@ On the fleet, the bastion does the Telegram parts above itself: the mini app is 
 ## Repo layout
 
 - `scripts/windows/`, `scripts/mac/`, `scripts/linux/`: setup and helper scripts per system
-- `scripts/tools/`: maintenance (`task sync-config`, `task links`, `task telegram`) and `task vote-test`, a live test of the in-game "Next up" announcements
+- `scripts/tools/`: maintenance (`task sync-config`, `task links`, `task telegram`) and `task vote-test`, a live test of the in-game "Next up" announcements. `uv run scripts/tools/install-maps-test.py` tests `install-maps` on made-up game folders (CI runs it on Linux, macOS and Windows)
 - `deploy/`: the fleet: the bastion, the game servers it creates, their scripts and `fleet.toml` (see [Our servers: the fleet](#our-servers-the-fleet))
 - `config/`: shared game settings and classes, copied into the setup scripts by `task sync-config`
 - `services/ui/`: the server's web control page

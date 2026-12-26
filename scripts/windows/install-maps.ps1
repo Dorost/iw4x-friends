@@ -1,16 +1,19 @@
 <#
 Install the maps + bots pack into an MW2 game folder (Windows): the custom maps (usermaps\), the
-bots (userraw\), MW2's own DLC maps (zone\dlc\, or zone\iw4x\x86\dlc\ where recent IW4x keeps
-map zones, with their textures main\iw_dlc1_00.iwd and iw_dlc2_00.iwd, and from MW2's Steam
-update zone\english\patch_mp.ff with the maps' scripts and names: the disc's 2009 one can't
-start 4 of them) and main\iw_23.iwd, textures some IW4x maps (e.g. Shipment) need but IW4x
-doesn't ship.
+bots (userraw\), MW2's own DLC maps (zone\dlc\, with their textures main\iw_dlc1_00.iwd and
+iw_dlc2_00.iwd, and from MW2's Steam update zone\english\patch_mp.ff with the maps' scripts
+and names: the disc's 2009 one can't start 4 of them) and main\iw_23.iwd, textures some IW4x
+maps (e.g. Shipment) need but IW4x doesn't ship.
 Safe to re-run: skips if already installed, and an interrupted download resumes.
 Every run also deletes the usermaps\ folders of maps IW4x ships itself (zone\**\<map>.ff).
 Older packs had 7 of those (Backlot, Broadcast, District, Ambush, Countdown, Seatown,
 Showdown). IW4x plays its own copy anyway but still loads the folder's textures on top,
 a server with the folder only lets in players with the same copy, and on IW4x before
-r5292 the pack's Countdown froze the server.
+r5292 the pack's Countdown froze the server. zone\iw4x\stage doesn't count: 64-bit IW4x keeps
+its converted copy of every map there, the custom ones too.
+Every run also moves the DLC maps from zone\iw4x\x86\dlc\, where this script put them until
+December 2026, to zone\dlc\. 64-bit IW4x (since r5423) looks for them only there, and with one
+of a map pack's 10 files missing it says "You do not have this map" for all 5 maps.
 
 Run it straight from GitHub, in PowerShell:
   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/windows/install-maps.ps1)))
@@ -91,7 +94,8 @@ function Remove-DuplicateMaps {
     $zone = Join-Path $InstallDir "zone"
     if (-not (Test-Path $usermaps) -or -not (Test-Path $zone)) { return }
     $shipped = @{}
-    Get-ChildItem $zone -Recurse -File -Filter "*.ff" | ForEach-Object { $shipped[$_.BaseName.ToLower()] = $true }
+    Get-ChildItem $zone -Recurse -File -Filter "*.ff" | Where-Object { $_.FullName -notmatch '[\\/]zone[\\/]iw4x[\\/]stage[\\/]' } |
+        ForEach-Object { $shipped[$_.BaseName.ToLower()] = $true }
     $removed = @()
     foreach ($folder in Get-ChildItem $usermaps -Directory) {
         if (-not $shipped.ContainsKey($folder.Name.ToLower())) { continue }
@@ -99,6 +103,26 @@ function Remove-DuplicateMaps {
         $removed += $folder.Name
     }
     if ($removed) { Ok "removed $($removed -join ', ') from usermaps (IW4x has its own copy)" }
+}
+
+# The DLC maps' files, 2 per map.
+$DlcFiles = "compact", "complex", "crash", "overgrown", "storm", "abandon", "fuel2", "strike", "trailerpark", "vacant" |
+    ForEach-Object { "mp_$_.ff"; "mp_$($_)_load.ff" }
+
+# Move the DLC maps to zone\dlc (see the top of this file). Files already there stay as they are.
+function Move-DlcMaps {
+    $dlc = Join-Path $InstallDir "zone\dlc"
+    $moved = 0
+    foreach ($file in $DlcFiles) {
+        $from = Join-Path $InstallDir "zone\iw4x\x86\dlc\$file"
+        $to = Join-Path $dlc $file
+        if (-not (Test-Path -LiteralPath $from) -or (Test-Path -LiteralPath $to)) { continue }
+        # Move-Item keeps the time: IW4x converts newer files again
+        try { New-Item -ItemType Directory -Force -Path $dlc | Out-Null; Move-Item -LiteralPath $from -Destination $to }
+        catch { Die "can't move $file to zone\dlc ($($_.Exception.Message)) Close the game and run this again" }
+        $moved++
+    }
+    if ($moved) { Ok "moved $moved DLC map files to zone\dlc, where IW4x looks for them" }
 }
 
 function Remove-HtmlPartial($path) {
@@ -134,7 +158,14 @@ $Mark = Join-Path $InstallDir ".iw4x-maps-installed-v3"  # v3: the pack gained M
 # already installed: done, without contacting Google Drive (use -Force to reinstall)
 if (-not $Force -and (Test-Path $Mark)) {
     Remove-DuplicateMaps
-    Ok "already installed"
+    Move-DlcMaps
+    $missing = @($DlcFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $InstallDir "zone\dlc\$_")) })
+    # on 64-bit IW4x this script deleted them all until December 2026 (see zone\iw4x\stage at the top)
+    if (-not (Get-ChildItem (Join-Path $InstallDir "usermaps") -ErrorAction SilentlyContinue)) { $missing += "the custom maps" }
+    if ($missing) {
+        Write-Host ("    ! not installed: $($missing -join ' ')`n" +
+                    "      Run install-maps again with -Force to install the pack again (~2 GB download)") -ForegroundColor Yellow
+    } else { Ok "already installed" }
     return
 }
 
@@ -183,31 +214,22 @@ if (-not $current) {
 }
 
 Write-Host "    Extracting..."
-# Recent IW4x keeps every map's zone in zone\iw4x\x86\dlc. On start it copies the ones it finds
-# in zone\dlc there and keeps the originals, so the DLC maps would take their 1.4 GB twice: put
-# them there directly when the game has that folder (IW4x's launcher leaves files it doesn't
-# know alone), and drop the copies an earlier install left in zone\dlc
-$oldDlc = Join-Path $InstallDir "zone\dlc"
-$intoIw4x = Test-Path (Join-Path $InstallDir "zone\iw4x\x86\dlc")
+Remove-Item (Join-Path $InstallDir ".iw4x-maps-installed*") -Force -ErrorAction SilentlyContinue  # gone until all is copied, so a run that stops halfway is done again
 $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
 try {
     $dlc = @($archive.Entries | Where-Object { $_.FullName -like "zone/dlc/*_load.ff" }).Count
     foreach ($entry in $archive.Entries) {
         if ($entry.FullName -notmatch '^(usermaps|userraw|main|zone)/') { continue }
-        $name = $entry.FullName
-        if ($intoIw4x -and $name.StartsWith("zone/dlc/")) {
-            if ($entry.Name) { Remove-Item (Join-Path $oldDlc $entry.Name) -Force -ErrorAction SilentlyContinue }
-            $name = "zone/iw4x/x86/dlc/" + $name.Substring("zone/dlc/".Length)
-        }
-        $dest = Join-Path $InstallDir ($name -replace "/", "\")
+        # an earlier install's copy: 32-bit IW4x would go on using it, and makes a new one from zone\dlc
+        $old = Join-Path $InstallDir "zone\iw4x\x86\dlc\$($entry.Name)"
+        if ($entry.FullName -match '^zone/dlc/.' -and (Test-Path -LiteralPath $old)) { Remove-Item -LiteralPath $old -Force }
+        $dest = Join-Path $InstallDir ($entry.FullName -replace "/", "\")
         if ($entry.FullName.EndsWith("/")) { New-Item -ItemType Directory -Force -Path $dest | Out-Null; continue }
         New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
     }
 } finally { $archive.Dispose() }
-if ($intoIw4x -and (Test-Path $oldDlc) -and -not (Get-ChildItem $oldDlc -Force)) { Remove-Item $oldDlc }  # only if nothing else is in it
 Remove-DuplicateMaps  # an older pack (e.g. one left in Downloads) still has them
-Remove-Item (Join-Path $InstallDir ".iw4x-maps-installed*") -Force -ErrorAction SilentlyContinue  # an older version's mark
 Set-Content -Path $Mark -Value "$((Get-Item $Zip).Length)" -Encoding ascii
 Ok "installed $((Get-ChildItem (Join-Path $InstallDir 'usermaps') -Directory).Count) custom maps, $dlc DLC maps and the bots mod into $InstallDir"
 if (-not $KeepZip) { Remove-Item $Zip; Ok "removed $ZipName" }

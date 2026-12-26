@@ -1,21 +1,24 @@
 #!/bin/bash
 # Install the maps + bots pack into an MW2 game folder: the custom maps (usermaps/), the bots
-# (userraw/), MW2's own DLC maps (zone/dlc/, or zone/iw4x/x86/dlc/ where recent IW4x keeps
-# map zones, with their textures main/iw_dlc1_00.iwd and iw_dlc2_00.iwd, and from MW2's Steam
-# update zone/english/patch_mp.ff with the maps' scripts and names: the disc's 2009 one can't
-# start 4 of them) and main/iw_23.iwd, textures some IW4x maps (e.g. Shipment) need but IW4x
-# doesn't ship.
+# (userraw/), MW2's own DLC maps (zone/dlc/, with their textures main/iw_dlc1_00.iwd and
+# iw_dlc2_00.iwd, and from MW2's Steam update zone/english/patch_mp.ff with the maps' scripts
+# and names: the disc's 2009 one can't start 4 of them) and main/iw_23.iwd, textures some IW4x
+# maps (e.g. Shipment) need but IW4x doesn't ship.
 # macOS (CrossOver bottle) and Linux. Safe to re-run: skips if already installed,
 # and an interrupted download resumes.
 # Every run also deletes the usermaps/ folders of maps IW4x ships itself (zone/**/<map>.ff).
 # Older packs had 7 of those (Backlot, Broadcast, District, Ambush, Countdown, Seatown,
 # Showdown). IW4x plays its own copy anyway but still loads the folder's textures on top,
 # a server with the folder only lets in players with the same copy, and on IW4x before
-# r5292 the pack's Countdown froze the server.
+# r5292 the pack's Countdown froze the server. zone/iw4x/stage doesn't count: 64-bit IW4x keeps
+# its converted copy of every map there, the custom ones too.
+# Every run also moves the DLC maps from zone/iw4x/x86/dlc/, where this script put them until
+# December 2026, to zone/dlc/. 64-bit IW4x (since r5423) looks for them only there, and with one
+# of a map pack's 10 files missing it says "You do not have this map" for all 5 maps.
 #
 # Run it straight from GitHub:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)"
-# Options:
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)" install-maps
+# Options (after that last word):
 #   --bottle <name>  macOS: CrossOver bottle to install into (default: mw)
 #   --dir <path>     game folder to install into (overrides --bottle). Without --dir and
 #                    --bottle: the folder this runs in if it has iw4x.exe, else the bottle
@@ -68,11 +71,32 @@ remove_duplicate_maps() {
   for folder in "$DIR"/usermaps/*/; do
     [[ -d "$folder" ]] || continue  # an empty usermaps/
     map=$(basename "$folder")
-    [[ -n "$(find "$DIR/zone" -name "$map.ff" -print -quit)" ]] || continue
+    [[ -n "$(find "$DIR/zone" -path '*/zone/iw4x/stage' -prune -o -name "$map.ff" -print -quit)" ]] || continue
     rm -rf "$folder"
     removed+=("$map")
   done
   (( ${#removed[@]} == 0 )) || ok "removed ${removed[*]} from usermaps/ (IW4x has its own copy)"
+}
+
+# print the DLC maps' files, 2 per map
+dlc_files() {
+  local map
+  for map in compact complex crash overgrown storm abandon fuel2 strike trailerpark vacant; do
+    printf '%s\n' "mp_$map.ff" "mp_${map}_load.ff"
+  done
+}
+
+# move the DLC maps to zone/dlc (see the top of this file). Files already there stay as they are
+move_dlc_maps() {
+  local file moved=0
+  for file in $(dlc_files); do
+    [[ -f "$DIR/zone/iw4x/x86/dlc/$file" && ! -f "$DIR/zone/dlc/$file" ]] || continue
+    # mv keeps the time: IW4x converts newer files again
+    { mkdir -p "$DIR/zone/dlc" && mv "$DIR/zone/iw4x/x86/dlc/$file" "$DIR/zone/dlc/$file"; } ||
+      die "can't move $file to zone/dlc. Close the game and run this again"
+    moved=$((moved + 1))
+  done
+  (( moved == 0 )) || ok "moved $moved DLC map files to zone/dlc, where IW4x looks for them"
 }
 
 # ask for the setup password and print the decrypted links ("game=<url>" and "maps=<url>"
@@ -110,7 +134,17 @@ step "Maps + bots pack (~2 GB)"
 # already installed: done, without contacting Google Drive (use --force to reinstall)
 if (( ! FORCE )) && [[ -f "$DIR/$MARK" ]]; then
   remove_duplicate_maps
-  ok "already installed"
+  move_dlc_maps
+  missing=()
+  for file in $(dlc_files); do [[ -f "$DIR/zone/dlc/$file" ]] || missing+=("$file"); done
+  # on 64-bit IW4x this script deleted them all until December 2026 (see zone/iw4x/stage at the top)
+  [[ -n "$(ls "$DIR/usermaps" 2>/dev/null)" ]] || missing+=("the custom maps")
+  if (( ${#missing[@]} )); then
+    printf '    \033[33m!\033[0m %s\n' "not installed: ${missing[*]}
+      Run install-maps again with --force to install the pack again (~2 GB download)"
+  else
+    ok "already installed"
+  fi
   exit 0
 fi
 
@@ -178,26 +212,23 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp"
 echo "    Extracting..."
 unzip -q -o "$ZIP" 'usermaps/*' 'userraw/*' 'main/*' 'zone/*' -d "$tmp" || [[ $? -eq 11 ]]  # 11: an older pack without main/ or zone/
-# Recent IW4x keeps every map's zone in zone/iw4x/x86/dlc. On start it copies the ones it finds
-# in zone/dlc there and keeps the originals, so the DLC maps would take their 1.4 GB twice: put
-# them there directly when the game has that folder (IW4x's launcher leaves files it doesn't
-# know alone), and drop the copies an earlier install left in zone/dlc
-if [[ -d "$tmp/zone/dlc" && -d "$DIR/zone/iw4x/x86/dlc" ]]; then
-  mkdir -p "$tmp/zone/iw4x/x86"
-  mv "$tmp/zone/dlc" "$tmp/zone/iw4x/x86/dlc"
-  for f in "$tmp/zone/iw4x/x86/dlc"/*; do rm -f "$DIR/zone/dlc/${f##*/}"; done
-  rmdir "$DIR/zone/dlc" 2>/dev/null || true  # only if nothing else is in it
-fi
+rm -f "$DIR"/.iw4x-maps-installed*  # gone until all is copied, so a run that stops halfway is done again
 for part in usermaps userraw main zone; do
   if [[ ! -d "$tmp/$part" ]]; then
     [[ "$part" == main || "$part" == zone ]] && continue
     die "pack doesn't contain $part/"
   fi
   mkdir -p "$DIR/$part"
+  # someone's link to IW4x's own dlc folder: cp can't copy onto it
+  if [[ "$part" == zone && -L "$DIR/zone/dlc" ]]; then rm "$DIR/zone/dlc"; fi
   cp -R "$tmp/$part/." "$DIR/$part/"
 done
+# an earlier install's copies: 32-bit IW4x would go on using them, and makes new ones from zone/dlc
+for f in "$tmp"/zone/dlc/*; do
+  old="$DIR/zone/iw4x/x86/dlc/${f##*/}"
+  [[ "$old" -ef "$DIR/zone/dlc/${f##*/}" ]] || rm -f "$old"  # the same file if that folder is a link to zone/dlc
+done
 remove_duplicate_maps  # an older pack (e.g. one left in ~/Downloads) still has them
-rm -f "$DIR"/.iw4x-maps-installed*  # an older version's mark
 size_of "$ZIP" > "$DIR/$MARK"
 dlc=$(unzip -Z1 "$ZIP" 'zone/dlc/*_load.ff' 2>/dev/null | wc -l | tr -d ' ')
 ok "installed $(ls "$DIR/usermaps" | wc -l | tr -d ' ') custom maps, $dlc DLC maps and the bots mod into $DIR"
