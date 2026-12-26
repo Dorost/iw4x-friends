@@ -159,11 +159,12 @@ def test_new_install_with_iw4x_folders(g: Game):
 
 
 def test_force_keeps_the_dlc_maps_in_zone_dlc(g: Game):
-    g.put_dlc(g.dlc)  # copied there by hand
+    g.put_dlc(g.dlc)  # copied there by hand, or by 32-bit IW4x the other way around
     g.put_dlc(g.x86)
     g.put_installed()
     g.run(g.pack(), force=True)
     assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
+    assert names(g.x86) == []  # 32-bit IW4x would keep using these older ones
 
 
 def test_force_leaves_no_second_copy(g: Game):
@@ -172,6 +173,19 @@ def test_force_leaves_no_second_copy(g: Game):
     g.run(g.pack(), force=True)
     assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
     assert names(g.x86) == []
+
+
+def test_force_when_zone_dlc_is_a_link_to_iw4x_folder(g: Game):
+    g.put_dlc(g.x86)
+    g.put_installed()
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(g.x86), str(g.dlc))
+    else:
+        g.dlc.symlink_to(g.x86)
+    g.run(g.pack(), force=True)
+    assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
 
 
 def test_installed_dlc_maps_move_to_zone_dlc(g: Game):
@@ -204,9 +218,23 @@ def test_missing_dlc_maps_are_named(g: Game):
     g.put_installed()
     out = g.run()  # says so, but doesn't stop a game start or download 2 GB by itself
     assert "missing from the maps pack: mp_crash.ff mp_vacant_load.ff" in out
+    assert "install-maps again with" in out  # the setup scripts have a --force of their own
     assert ("--force" if g.shell == "bash" else "-Force") in out
     assert "already installed" not in out
     assert len(names(g.dlc)) == 18
+
+
+def test_a_failed_move_says_what_to_do(g: Game):
+    g.put_dlc(g.x86)
+    g.put_installed()
+    if os.name == "nt":
+        with open(g.x86 / "mp_crash.ff"):  # as a running game has it
+            out = g.run(fails=True)
+    else:
+        g.x86.chmod(0o555)
+        out = g.run(fails=True)
+        g.x86.chmod(0o755)
+    assert "Close the game" in out and "already installed" not in out
 
 
 def test_custom_maps_stay_when_iw4x_has_converted_them(g: Game):

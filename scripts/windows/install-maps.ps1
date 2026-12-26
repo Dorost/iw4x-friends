@@ -117,8 +117,9 @@ function Move-DlcMaps {
         $from = Join-Path $InstallDir "zone\iw4x\x86\dlc\$file"
         $to = Join-Path $dlc $file
         if (-not (Test-Path -LiteralPath $from) -or (Test-Path -LiteralPath $to)) { continue }
-        New-Item -ItemType Directory -Force -Path $dlc | Out-Null
-        Move-Item -LiteralPath $from -Destination $to   # keeps the time: IW4x converts newer files again
+        # Move-Item keeps the time: IW4x converts newer files again
+        try { New-Item -ItemType Directory -Force -Path $dlc | Out-Null; Move-Item -LiteralPath $from -Destination $to }
+        catch { Die "can't move $file to zone\dlc ($($_.Exception.Message)) Close the game and run this again" }
         $moved++
     }
     if ($moved) { Ok "moved $moved DLC map files to zone\dlc, where IW4x looks for them" }
@@ -163,7 +164,7 @@ if (-not $Force -and (Test-Path $Mark)) {
     if (-not (Get-ChildItem (Join-Path $InstallDir "usermaps") -ErrorAction SilentlyContinue)) { $missing += "the custom maps" }
     if ($missing) {
         Write-Host ("    ! missing from the maps pack: $($missing -join ' ')`n" +
-                    "      Run this again with -Force to install the pack again (~2 GB download)") -ForegroundColor Yellow
+                    "      Run install-maps again with -Force to install the pack again (~2 GB download)") -ForegroundColor Yellow
     } else { Ok "already installed" }
     return
 }
@@ -213,12 +214,13 @@ if (-not $current) {
 }
 
 Write-Host "    Extracting..."
-Move-DlcMaps  # an earlier install's, which the pack's then replace: no second copy stays behind
 $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
 try {
     $dlc = @($archive.Entries | Where-Object { $_.FullName -like "zone/dlc/*_load.ff" }).Count
     foreach ($entry in $archive.Entries) {
         if ($entry.FullName -notmatch '^(usermaps|userraw|main|zone)/') { continue }
+        # an earlier install's copy: 32-bit IW4x would go on using it, and makes a new one from zone\dlc
+        if ($entry.FullName -match '^zone/dlc/.') { Remove-Item -LiteralPath (Join-Path $InstallDir "zone\iw4x\x86\dlc\$($entry.Name)") -Force -ErrorAction SilentlyContinue }
         $dest = Join-Path $InstallDir ($entry.FullName -replace "/", "\")
         if ($entry.FullName.EndsWith("/")) { New-Item -ItemType Directory -Force -Path $dest | Out-Null; continue }
         New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null

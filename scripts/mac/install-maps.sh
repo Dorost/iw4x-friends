@@ -17,8 +17,8 @@
 # of a map pack's 10 files missing it says "You do not have this map" for all 5 maps.
 #
 # Run it straight from GitHub:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)"
-# Options:
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)" install-maps
+# Options (after that last word):
 #   --bottle <name>  macOS: CrossOver bottle to install into (default: mw)
 #   --dir <path>     game folder to install into (overrides --bottle). Without --dir and
 #                    --bottle: the folder this runs in if it has iw4x.exe, else the bottle
@@ -91,8 +91,9 @@ move_dlc_maps() {
   local file moved=0
   for file in $(dlc_files); do
     [[ -f "$DIR/zone/iw4x/x86/dlc/$file" && ! -f "$DIR/zone/dlc/$file" ]] || continue
-    mkdir -p "$DIR/zone/dlc"
-    mv "$DIR/zone/iw4x/x86/dlc/$file" "$DIR/zone/dlc/$file"  # keeps the time: IW4x converts newer files again
+    # mv keeps the time: IW4x converts newer files again
+    { mkdir -p "$DIR/zone/dlc" && mv "$DIR/zone/iw4x/x86/dlc/$file" "$DIR/zone/dlc/$file"; } ||
+      die "can't move $file to zone/dlc. Close the game and run this again"
     moved=$((moved + 1))
   done
   (( moved == 0 )) || ok "moved $moved DLC map files to zone/dlc, where IW4x looks for them"
@@ -140,7 +141,7 @@ if (( ! FORCE )) && [[ -f "$DIR/$MARK" ]]; then
   [[ -n "$(ls "$DIR/usermaps" 2>/dev/null)" ]] || missing+=("the custom maps")
   if (( ${#missing[@]} )); then
     printf '    \033[33m!\033[0m %s\n' "missing from the maps pack: ${missing[*]}
-      Run this again with --force to install the pack again (~2 GB download)"
+      Run install-maps again with --force to install the pack again (~2 GB download)"
   else
     ok "already installed"
   fi
@@ -211,7 +212,9 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp"
 echo "    Extracting..."
 unzip -q -o "$ZIP" 'usermaps/*' 'userraw/*' 'main/*' 'zone/*' -d "$tmp" || [[ $? -eq 11 ]]  # 11: an older pack without main/ or zone/
-move_dlc_maps  # an earlier install's, which the pack's then replace: no second copy stays behind
+# an earlier install's copies: 32-bit IW4x would go on using them, and makes new ones from zone/dlc
+for f in "$tmp"/zone/dlc/*; do rm -f "$DIR/zone/iw4x/x86/dlc/${f##*/}"; done
+[[ ! -L "$DIR/zone/dlc" ]] || rm "$DIR/zone/dlc"  # someone's link to that folder: cp can't copy onto it
 for part in usermaps userraw main zone; do
   if [[ ! -d "$tmp/$part" ]]; then
     [[ "$part" == main || "$part" == zone ]] && continue
