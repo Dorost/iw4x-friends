@@ -77,7 +77,7 @@ The maps don't update by themselves. When the maps + bots pack changes, run the 
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)" install-maps
   ```
 
-If it says something is not installed, or a custom map is missing, run the same command with ` -Force` (Windows) or ` --force` (Mac and Linux) at the end: it downloads the pack again.
+If it says something is not installed, or a custom map is missing, run the same command with ` -Force` (Windows) or ` --force` (Mac and Linux) at the end: it downloads the pack again. Then delete the setup files and `install-maps` you saved before December 2026, or download them again: the old ones delete the custom maps on every run.
 
 ## Joining a game
 

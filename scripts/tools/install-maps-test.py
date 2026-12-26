@@ -175,15 +175,28 @@ def test_force_leaves_no_second_copy(g: Game):
     assert names(g.x86) == []
 
 
-def test_force_when_zone_dlc_is_a_link_to_iw4x_folder(g: Game):
-    g.put_dlc(g.x86)
-    g.put_installed()
+def link(path: Path, to: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         import _winapi
 
-        _winapi.CreateJunction(str(g.x86), str(g.dlc))
+        _winapi.CreateJunction(str(to), str(path))
     else:
-        g.dlc.symlink_to(g.x86)
+        path.symlink_to(to)
+
+
+def test_force_when_zone_dlc_is_a_link_to_iw4x_folder(g: Game):
+    g.put_dlc(g.x86)
+    link(g.dlc, to=g.x86)
+    g.put_installed()
+    g.run(g.pack(), force=True)
+    assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
+
+
+def test_force_when_iw4x_folder_is_a_link_to_zone_dlc(g: Game):
+    g.put_dlc(g.dlc)
+    link(g.x86, to=g.dlc)
+    g.put_installed()
     g.run(g.pack(), force=True)
     assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
 
@@ -196,6 +209,12 @@ def test_an_install_that_stops_loses_nothing(g: Game):
     g.run(g.pack(), force=True, fails=True)
     locked.chmod(0o644)
     assert set(names(g.x86) + names(g.dlc)) == set(DLC)
+    if os.name != "nt":  # there chmod doesn't make a folder read-only
+        g.dlc.mkdir(exist_ok=True)
+        g.dlc.chmod(0o555)
+        g.run(g.pack(), force=True, fails=True)
+        g.dlc.chmod(0o755)
+        assert len(names(g.x86) + names(g.dlc)) >= 19  # at most the one being replaced
     out = g.run(g.pack())  # not "already installed" on what may be half a pack
     assert "10 DLC maps" in out and texts(g.dlc) == {"pack"}
 

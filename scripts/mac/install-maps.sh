@@ -219,12 +219,14 @@ for part in usermaps userraw main zone; do
     die "pack doesn't contain $part/"
   fi
   mkdir -p "$DIR/$part"
-  if [[ "$part" == zone ]]; then
-    # an earlier install's copies: 32-bit IW4x would go on using them, and makes new ones from zone/dlc
-    for f in "$tmp"/zone/dlc/*; do rm -f "$DIR/zone/iw4x/x86/dlc/${f##*/}"; done
-    [[ ! -L "$DIR/zone/dlc" ]] || rm "$DIR/zone/dlc"  # someone's link to that folder: cp can't copy onto it
-  fi
+  # someone's link to IW4x's own dlc folder: cp can't copy onto it
+  if [[ "$part" == zone && -L "$DIR/zone/dlc" ]]; then rm "$DIR/zone/dlc"; fi
   cp -R "$tmp/$part/." "$DIR/$part/"
+done
+# an earlier install's copies: 32-bit IW4x would go on using them, and makes new ones from zone/dlc
+for f in "$tmp"/zone/dlc/*; do
+  old="$DIR/zone/iw4x/x86/dlc/${f##*/}"
+  [[ "$old" -ef "$DIR/zone/dlc/${f##*/}" ]] || rm -f "$old"  # the same file if that folder is a link to zone/dlc
 done
 remove_duplicate_maps  # an older pack (e.g. one left in ~/Downloads) still has them
 size_of "$ZIP" > "$DIR/$MARK"
