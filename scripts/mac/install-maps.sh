@@ -140,7 +140,7 @@ if (( ! FORCE )) && [[ -f "$DIR/$MARK" ]]; then
   # on 64-bit IW4x this script deleted them all until December 2026 (see zone/iw4x/stage at the top)
   [[ -n "$(ls "$DIR/usermaps" 2>/dev/null)" ]] || missing+=("the custom maps")
   if (( ${#missing[@]} )); then
-    printf '    \033[33m!\033[0m %s\n' "missing from the maps pack: ${missing[*]}
+    printf '    \033[33m!\033[0m %s\n' "not installed: ${missing[*]}
       Run install-maps again with --force to install the pack again (~2 GB download)"
   else
     ok "already installed"
@@ -212,19 +212,21 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp"
 echo "    Extracting..."
 unzip -q -o "$ZIP" 'usermaps/*' 'userraw/*' 'main/*' 'zone/*' -d "$tmp" || [[ $? -eq 11 ]]  # 11: an older pack without main/ or zone/
-# an earlier install's copies: 32-bit IW4x would go on using them, and makes new ones from zone/dlc
-for f in "$tmp"/zone/dlc/*; do rm -f "$DIR/zone/iw4x/x86/dlc/${f##*/}"; done
-[[ ! -L "$DIR/zone/dlc" ]] || rm "$DIR/zone/dlc"  # someone's link to that folder: cp can't copy onto it
+rm -f "$DIR"/.iw4x-maps-installed*  # gone until all is copied, so a run that stops halfway is done again
 for part in usermaps userraw main zone; do
   if [[ ! -d "$tmp/$part" ]]; then
     [[ "$part" == main || "$part" == zone ]] && continue
     die "pack doesn't contain $part/"
   fi
   mkdir -p "$DIR/$part"
+  if [[ "$part" == zone ]]; then
+    # an earlier install's copies: 32-bit IW4x would go on using them, and makes new ones from zone/dlc
+    for f in "$tmp"/zone/dlc/*; do rm -f "$DIR/zone/iw4x/x86/dlc/${f##*/}"; done
+    [[ ! -L "$DIR/zone/dlc" ]] || rm "$DIR/zone/dlc"  # someone's link to that folder: cp can't copy onto it
+  fi
   cp -R "$tmp/$part/." "$DIR/$part/"
 done
 remove_duplicate_maps  # an older pack (e.g. one left in ~/Downloads) still has them
-rm -f "$DIR"/.iw4x-maps-installed*  # an older version's mark
 size_of "$ZIP" > "$DIR/$MARK"
 dlc=$(unzip -Z1 "$ZIP" 'zone/dlc/*_load.ff' 2>/dev/null | wc -l | tr -d ' ')
 ok "installed $(ls "$DIR/usermaps" | wc -l | tr -d ' ') custom maps, $dlc DLC maps and the bots mod into $DIR"

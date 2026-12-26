@@ -163,7 +163,7 @@ if (-not $Force -and (Test-Path $Mark)) {
     # on 64-bit IW4x this script deleted them all until December 2026 (see zone\iw4x\stage at the top)
     if (-not (Get-ChildItem (Join-Path $InstallDir "usermaps") -ErrorAction SilentlyContinue)) { $missing += "the custom maps" }
     if ($missing) {
-        Write-Host ("    ! missing from the maps pack: $($missing -join ' ')`n" +
+        Write-Host ("    ! not installed: $($missing -join ' ')`n" +
                     "      Run install-maps again with -Force to install the pack again (~2 GB download)") -ForegroundColor Yellow
     } else { Ok "already installed" }
     return
@@ -214,13 +214,15 @@ if (-not $current) {
 }
 
 Write-Host "    Extracting..."
+Remove-Item (Join-Path $InstallDir ".iw4x-maps-installed*") -Force -ErrorAction SilentlyContinue  # gone until all is copied, so a run that stops halfway is done again
 $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
 try {
     $dlc = @($archive.Entries | Where-Object { $_.FullName -like "zone/dlc/*_load.ff" }).Count
     foreach ($entry in $archive.Entries) {
         if ($entry.FullName -notmatch '^(usermaps|userraw|main|zone)/') { continue }
         # an earlier install's copy: 32-bit IW4x would go on using it, and makes a new one from zone\dlc
-        if ($entry.FullName -match '^zone/dlc/.') { Remove-Item -LiteralPath (Join-Path $InstallDir "zone\iw4x\x86\dlc\$($entry.Name)") -Force -ErrorAction SilentlyContinue }
+        $old = Join-Path $InstallDir "zone\iw4x\x86\dlc\$($entry.Name)"
+        if ($entry.FullName -match '^zone/dlc/.' -and (Test-Path -LiteralPath $old)) { Remove-Item -LiteralPath $old -Force }
         $dest = Join-Path $InstallDir ($entry.FullName -replace "/", "\")
         if ($entry.FullName.EndsWith("/")) { New-Item -ItemType Directory -Force -Path $dest | Out-Null; continue }
         New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
@@ -228,7 +230,6 @@ try {
     }
 } finally { $archive.Dispose() }
 Remove-DuplicateMaps  # an older pack (e.g. one left in Downloads) still has them
-Remove-Item (Join-Path $InstallDir ".iw4x-maps-installed*") -Force -ErrorAction SilentlyContinue  # an older version's mark
 Set-Content -Path $Mark -Value "$((Get-Item $Zip).Length)" -Encoding ascii
 Ok "installed $((Get-ChildItem (Join-Path $InstallDir 'usermaps') -Directory).Count) custom maps, $dlc DLC maps and the bots mod into $InstallDir"
 if (-not $KeepZip) { Remove-Item $Zip; Ok "removed $ZipName" }

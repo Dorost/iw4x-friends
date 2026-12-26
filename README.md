@@ -66,7 +66,18 @@ The **IW4x** icon updates IW4x before every start, so you play the same version 
 
 The maps don't update by themselves. When the maps + bots pack changes, run the setup once more (or only `install-maps`, see above): it downloads the new pack (~2 GB) and skips everything else. Since November 2026 the pack has MW2's 10 DLC maps (Stimulus: Bailout, Salvage, Storm, Overgrown, Crash; Resurgence: Carnival, Fuel, Strike, Trailer Park, Vacant). Without them you can't join a server while it plays one of those.
 
-"You do not have this map" on a DLC map? IW4x became 64-bit in November 2026 and looks for these maps in another folder. Close the game (and stop the server, if you run one) and run `install-maps` once more: it moves them there, without a new download. If it says something is missing from the maps pack, or custom maps are gone (until December 2026 it deleted them on 64-bit IW4x), run it with `--force` (Windows: `-Force`) to download the pack again.
+"You do not have this map" on a DLC map, or are your custom maps gone? IW4x became 64-bit in November 2026 and looks for the DLC maps in another folder, and older copies of `install-maps` delete the custom maps there. Close the game (and stop the server, if you run one) and run the current version straight from GitHub, not a copy you saved before. It moves the DLC maps without a new download.
+
+- Windows, in PowerShell:
+  ```powershell
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/windows/install-maps.ps1)))
+  ```
+- Mac and Linux:
+  ```bash
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)" install-maps
+  ```
+
+If it says something is not installed, or a custom map is missing, run the same command with ` -Force` (Windows) or ` --force` (Mac and Linux) at the end: it downloads the pack again.
 
 ## Joining a game
 

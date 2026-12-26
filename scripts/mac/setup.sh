@@ -617,7 +617,7 @@ if [[ -f "$maps_script" ]]; then
   bash "$maps_script" --bottle "$BOTTLE" ${MAPS_LINK:+--maps-url "$MAPS_LINK"} || warn "custom maps not installed, run scripts/mac/install-maps.sh later"
 else
   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)" install-maps --bottle "$BOTTLE" ${MAPS_LINK:+--maps-url "$MAPS_LINK"} \
-    || warn "custom maps not installed. Later, run: bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)\""
+    || warn "custom maps not installed. Later, run: bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Dorost/iw4x-friends/main/scripts/mac/install-maps.sh)\" install-maps"
 fi
 
 # ---------------------------------------------------------------- launcher

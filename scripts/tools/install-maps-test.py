@@ -188,6 +188,18 @@ def test_force_when_zone_dlc_is_a_link_to_iw4x_folder(g: Game):
     assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
 
 
+def test_an_install_that_stops_loses_nothing(g: Game):
+    g.put_dlc(g.x86)
+    g.put_installed()
+    locked = g.dir / "usermaps/mp_custom/mp_custom.ff"
+    locked.chmod(0o444)
+    g.run(g.pack(), force=True, fails=True)
+    locked.chmod(0o644)
+    assert set(names(g.x86) + names(g.dlc)) == set(DLC)
+    out = g.run(g.pack())  # not "already installed" on what may be half a pack
+    assert "10 DLC maps" in out and texts(g.dlc) == {"pack"}
+
+
 def test_installed_dlc_maps_move_to_zone_dlc(g: Game):
     g.put_dlc(g.x86)
     g.put(g.x86 / "mp_crash_tropical.ff", "iw4x")
@@ -197,7 +209,7 @@ def test_installed_dlc_maps_move_to_zone_dlc(g: Game):
     assert {int((g.dlc / n).stat().st_mtime) for n in DLC} == {OLD}  # IW4x converts by file time
     assert names(g.x86) == ["mp_crash_tropical.ff"]
     assert "moved 20 DLC map files to zone" in out and "already installed" in out
-    assert "missing" not in out
+    assert "not installed" not in out
     out = g.run()
     assert names(g.dlc) == DLC and "moved" not in out and "already installed" in out
 
@@ -217,7 +229,7 @@ def test_missing_dlc_maps_are_named(g: Game):
     g.put_dlc(g.x86, skip=("mp_crash.ff", "mp_vacant_load.ff"))
     g.put_installed()
     out = g.run()  # says so, but doesn't stop a game start or download 2 GB by itself
-    assert "missing from the maps pack: mp_crash.ff mp_vacant_load.ff" in out
+    assert "not installed: mp_crash.ff mp_vacant_load.ff" in out
     assert "install-maps again with" in out  # the setup scripts have a --force of their own
     assert ("--force" if g.shell == "bash" else "-Force") in out
     assert "already installed" not in out
@@ -259,7 +271,7 @@ def test_deleted_custom_maps_are_named(g: Game):
     g.put(g.dir / MARK)
     for _ in range(2):  # without a usermaps folder, and with an empty one
         out = g.run()
-        assert "missing from the maps pack: the custom maps" in out
+        assert "not installed: the custom maps" in out
         assert "already installed" not in out
         (g.dir / "usermaps").mkdir(exist_ok=True)
     g.run(g.pack(), force=True)
