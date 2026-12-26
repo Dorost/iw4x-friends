@@ -146,6 +146,65 @@ def test_older_pack_is_refused(g: Game):
     assert not (g.dir / MARK).exists() and not g.dlc.exists()
 
 
+def test_new_install_with_iw4x_folders(g: Game):
+    g.put(g.x86 / "mp_backlot.ff", "iw4x")
+    g.run(g.pack())
+    assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
+    assert names(g.x86) == ["mp_backlot.ff"]
+
+
+def test_force_keeps_the_dlc_maps_in_zone_dlc(g: Game):
+    g.put_dlc(g.dlc)  # copied there by hand
+    g.put_dlc(g.x86)
+    g.put(g.dir / MARK)
+    g.run(g.pack(), force=True)
+    assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
+
+
+def test_force_leaves_no_second_copy(g: Game):
+    g.put_dlc(g.x86)
+    g.put(g.dir / MARK)
+    g.run(g.pack(), force=True)
+    assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
+    assert names(g.x86) == []
+
+
+def test_installed_dlc_maps_move_to_zone_dlc(g: Game):
+    g.put_dlc(g.x86)
+    g.put(g.x86 / "mp_crash_tropical.ff", "iw4x")
+    g.put(g.dir / MARK)
+    out = g.run()  # no pack: nothing is downloaded
+    assert names(g.dlc) == DLC and texts(g.dlc) == {"installed"}
+    assert {int((g.dlc / n).stat().st_mtime) for n in DLC} == {OLD}  # IW4x converts by file time
+    assert names(g.x86) == ["mp_crash_tropical.ff"]
+    assert "moved 20 DLC map files to zone" in out and "already installed" in out
+    assert "missing" not in out
+    out = g.run()
+    assert names(g.dlc) == DLC and "moved" not in out and "already installed" in out
+
+
+def test_half_copied_dlc_maps_are_completed(g: Game):
+    g.put_dlc(g.dlc, "copied", skip=("mp_fuel2_load.ff", "mp_vacant.ff"))
+    g.put_dlc(g.x86)
+    g.put(g.dir / MARK)
+    out = g.run()
+    assert names(g.dlc) == DLC
+    assert (g.dlc / "mp_fuel2_load.ff").read_text() == "installed mp_fuel2_load.ff"
+    assert (g.dlc / "mp_crash.ff").read_text() == "copied mp_crash.ff"  # there already: left alone
+    assert "moved 2 DLC map files" in out
+
+
+def test_missing_dlc_maps_are_named(g: Game):
+    g.put_dlc(g.x86, skip=("mp_crash.ff", "mp_vacant_load.ff"))
+    g.put(g.dir / MARK)
+    out = g.run()  # says so, but doesn't stop a game start or download 2 GB by itself
+    assert "2 of the 20 DLC map files are missing" in out
+    assert "mp_crash.ff mp_vacant_load.ff" in out
+    assert ("--force" if g.shell == "bash" else "-Force") in out
+    assert "already installed" not in out
+    assert len(names(g.dlc)) == 18
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
