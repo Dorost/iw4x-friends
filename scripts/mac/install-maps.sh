@@ -10,7 +10,8 @@
 # Older packs had 7 of those (Backlot, Broadcast, District, Ambush, Countdown, Seatown,
 # Showdown). IW4x plays its own copy anyway but still loads the folder's textures on top,
 # a server with the folder only lets in players with the same copy, and on IW4x before
-# r5292 the pack's Countdown froze the server.
+# r5292 the pack's Countdown froze the server. zone/iw4x/stage doesn't count: 64-bit IW4x keeps
+# its converted copy of every map there, the custom ones too.
 # Every run also moves the DLC maps from zone/iw4x/x86/dlc/, where this script put them until
 # December 2026, to zone/dlc/. 64-bit IW4x (since r5423) looks for them only there, and with one
 # of a map pack's 10 files missing it says "You do not have this map" for all 5 maps.
@@ -70,7 +71,7 @@ remove_duplicate_maps() {
   for folder in "$DIR"/usermaps/*/; do
     [[ -d "$folder" ]] || continue  # an empty usermaps/
     map=$(basename "$folder")
-    [[ -n "$(find "$DIR/zone" -name "$map.ff" -print -quit)" ]] || continue
+    [[ -n "$(find "$DIR/zone" -path '*/zone/iw4x/stage' -prune -o -name "$map.ff" -print -quit)" ]] || continue
     rm -rf "$folder"
     removed+=("$map")
   done
@@ -135,8 +136,10 @@ if (( ! FORCE )) && [[ -f "$DIR/$MARK" ]]; then
   move_dlc_maps
   missing=()
   for file in $(dlc_files); do [[ -f "$DIR/zone/dlc/$file" ]] || missing+=("$file"); done
+  # on 64-bit IW4x this script deleted them all until December 2026 (see zone/iw4x/stage at the top)
+  [[ -n "$(ls "$DIR/usermaps" 2>/dev/null)" ]] || missing+=("the custom maps")
   if (( ${#missing[@]} )); then
-    printf '    \033[33m!\033[0m %s\n' "DLC map files missing (${#missing[@]} of 20), so not every DLC map works: ${missing[*]}
+    printf '    \033[33m!\033[0m %s\n' "missing from the maps pack: ${missing[*]}
       Run this again with --force to install the pack again (~2 GB download)"
   else
     ok "already installed"

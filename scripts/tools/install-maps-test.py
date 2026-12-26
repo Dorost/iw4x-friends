@@ -54,6 +54,11 @@ class Game:
             if name not in skip:
                 self.put(folder / name, f"{text} {name}")
 
+    def put_installed(self) -> None:
+        """What an earlier run of the script leaves besides the DLC maps."""
+        self.put(self.dir / "usermaps" / "mp_custom" / "mp_custom.ff")
+        self.put(self.dir / MARK)
+
     def pack(self, patch: bool = True) -> Path:
         path = self.root / "pack.zip"
         with zipfile.ZipFile(path, "w") as z:
@@ -156,14 +161,14 @@ def test_new_install_with_iw4x_folders(g: Game):
 def test_force_keeps_the_dlc_maps_in_zone_dlc(g: Game):
     g.put_dlc(g.dlc)  # copied there by hand
     g.put_dlc(g.x86)
-    g.put(g.dir / MARK)
+    g.put_installed()
     g.run(g.pack(), force=True)
     assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
 
 
 def test_force_leaves_no_second_copy(g: Game):
     g.put_dlc(g.x86)
-    g.put(g.dir / MARK)
+    g.put_installed()
     g.run(g.pack(), force=True)
     assert names(g.dlc) == DLC and texts(g.dlc) == {"pack"}
     assert names(g.x86) == []
@@ -172,7 +177,7 @@ def test_force_leaves_no_second_copy(g: Game):
 def test_installed_dlc_maps_move_to_zone_dlc(g: Game):
     g.put_dlc(g.x86)
     g.put(g.x86 / "mp_crash_tropical.ff", "iw4x")
-    g.put(g.dir / MARK)
+    g.put_installed()
     out = g.run()  # no pack: nothing is downloaded
     assert names(g.dlc) == DLC and texts(g.dlc) == {"installed"}
     assert {int((g.dlc / n).stat().st_mtime) for n in DLC} == {OLD}  # IW4x converts by file time
@@ -186,7 +191,7 @@ def test_installed_dlc_maps_move_to_zone_dlc(g: Game):
 def test_half_copied_dlc_maps_are_completed(g: Game):
     g.put_dlc(g.dlc, "copied", skip=("mp_fuel2_load.ff", "mp_vacant.ff"))
     g.put_dlc(g.x86)
-    g.put(g.dir / MARK)
+    g.put_installed()
     out = g.run()
     assert names(g.dlc) == DLC
     assert (g.dlc / "mp_fuel2_load.ff").read_text() == "installed mp_fuel2_load.ff"
@@ -196,13 +201,41 @@ def test_half_copied_dlc_maps_are_completed(g: Game):
 
 def test_missing_dlc_maps_are_named(g: Game):
     g.put_dlc(g.x86, skip=("mp_crash.ff", "mp_vacant_load.ff"))
-    g.put(g.dir / MARK)
+    g.put_installed()
     out = g.run()  # says so, but doesn't stop a game start or download 2 GB by itself
-    assert "DLC map files missing (2 of 20)" in out
-    assert "mp_crash.ff mp_vacant_load.ff" in out
+    assert "missing from the maps pack: mp_crash.ff mp_vacant_load.ff" in out
     assert ("--force" if g.shell == "bash" else "-Force") in out
     assert "already installed" not in out
     assert len(names(g.dlc)) == 18
+
+
+def test_custom_maps_stay_when_iw4x_has_converted_them(g: Game):
+    """64-bit IW4x converts every map to zone/iw4x/stage, the custom ones too."""
+    g.put_dlc(g.dlc)
+    g.put_installed()
+    g.put(g.dir / "usermaps/mp_backlot/mp_backlot.ff")
+    g.put(g.x86 / "mp_backlot.ff", "iw4x")
+    stage = g.dir / "zone/iw4x/stage"
+    g.put(stage / "dlc/mp_backlot.ff", "converted")
+    g.put(stage / "usermaps/mp_custom/mp_custom.ff", "converted")
+    out = g.run()
+    assert names(g.dir / "usermaps") == ["mp_custom"]  # IW4x's own Backlot still goes
+    assert "already installed" in out
+    g.run(g.pack(), force=True)
+    assert names(g.dir / "usermaps") == ["mp_custom"]
+
+
+def test_deleted_custom_maps_are_named(g: Game):
+    """The version before the test above deleted them all."""
+    g.put_dlc(g.dlc)
+    g.put(g.dir / MARK)
+    for _ in range(2):  # without a usermaps folder, and with an empty one
+        out = g.run()
+        assert "missing from the maps pack: the custom maps" in out
+        assert "already installed" not in out
+        (g.dir / "usermaps").mkdir(exist_ok=True)
+    g.run(g.pack(), force=True)
+    assert "already installed" in g.run()
 
 
 def main() -> int:

@@ -9,7 +9,8 @@ Every run also deletes the usermaps\ folders of maps IW4x ships itself (zone\**\
 Older packs had 7 of those (Backlot, Broadcast, District, Ambush, Countdown, Seatown,
 Showdown). IW4x plays its own copy anyway but still loads the folder's textures on top,
 a server with the folder only lets in players with the same copy, and on IW4x before
-r5292 the pack's Countdown froze the server.
+r5292 the pack's Countdown froze the server. zone\iw4x\stage doesn't count: 64-bit IW4x keeps
+its converted copy of every map there, the custom ones too.
 Every run also moves the DLC maps from zone\iw4x\x86\dlc\, where this script put them until
 December 2026, to zone\dlc\. 64-bit IW4x (since r5423) looks for them only there, and with one
 of a map pack's 10 files missing it says "You do not have this map" for all 5 maps.
@@ -93,7 +94,8 @@ function Remove-DuplicateMaps {
     $zone = Join-Path $InstallDir "zone"
     if (-not (Test-Path $usermaps) -or -not (Test-Path $zone)) { return }
     $shipped = @{}
-    Get-ChildItem $zone -Recurse -File -Filter "*.ff" | ForEach-Object { $shipped[$_.BaseName.ToLower()] = $true }
+    Get-ChildItem $zone -Recurse -File -Filter "*.ff" | Where-Object { $_.FullName -notmatch '[\\/]zone[\\/]iw4x[\\/]stage[\\/]' } |
+        ForEach-Object { $shipped[$_.BaseName.ToLower()] = $true }
     $removed = @()
     foreach ($folder in Get-ChildItem $usermaps -Directory) {
         if (-not $shipped.ContainsKey($folder.Name.ToLower())) { continue }
@@ -157,8 +159,10 @@ if (-not $Force -and (Test-Path $Mark)) {
     Remove-DuplicateMaps
     Move-DlcMaps
     $missing = @($DlcFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $InstallDir "zone\dlc\$_")) })
+    # on 64-bit IW4x this script deleted them all until December 2026 (see zone\iw4x\stage at the top)
+    if (-not (Get-ChildItem (Join-Path $InstallDir "usermaps") -ErrorAction SilentlyContinue)) { $missing += "the custom maps" }
     if ($missing) {
-        Write-Host ("    ! DLC map files missing ($($missing.Count) of 20), so not every DLC map works: $($missing -join ' ')`n" +
+        Write-Host ("    ! missing from the maps pack: $($missing -join ' ')`n" +
                     "      Run this again with -Force to install the pack again (~2 GB download)") -ForegroundColor Yellow
     } else { Ok "already installed" }
     return
