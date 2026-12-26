@@ -198,7 +198,7 @@ def test_missing_dlc_maps_are_named(g: Game):
     g.put_dlc(g.x86, skip=("mp_crash.ff", "mp_vacant_load.ff"))
     g.put(g.dir / MARK)
     out = g.run()  # says so, but doesn't stop a game start or download 2 GB by itself
-    assert "2 of the 20 DLC map files are missing" in out
+    assert "DLC map files missing (2 of 20)" in out
     assert "mp_crash.ff mp_vacant_load.ff" in out
     assert ("--force" if g.shell == "bash" else "-Force") in out
     assert "already installed" not in out

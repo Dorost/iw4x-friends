@@ -158,7 +158,7 @@ if (-not $Force -and (Test-Path $Mark)) {
     Move-DlcMaps
     $missing = @($DlcFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $InstallDir "zone\dlc\$_")) })
     if ($missing) {
-        Write-Host ("    ! $($missing.Count) of the 20 DLC map files are missing, so not every DLC map works: $($missing -join ' ')`n" +
+        Write-Host ("    ! DLC map files missing ($($missing.Count) of 20), so not every DLC map works: $($missing -join ' ')`n" +
                     "      Run this again with -Force to install the pack again (~2 GB download)") -ForegroundColor Yellow
     } else { Ok "already installed" }
     return

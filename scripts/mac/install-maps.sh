@@ -136,7 +136,7 @@ if (( ! FORCE )) && [[ -f "$DIR/$MARK" ]]; then
   missing=()
   for file in $(dlc_files); do [[ -f "$DIR/zone/dlc/$file" ]] || missing+=("$file"); done
   if (( ${#missing[@]} )); then
-    printf '    \033[33m!\033[0m %s\n' "${#missing[@]} of the 20 DLC map files are missing, so not every DLC map works: ${missing[*]}
+    printf '    \033[33m!\033[0m %s\n' "DLC map files missing (${#missing[@]} of 20), so not every DLC map works: ${missing[*]}
       Run this again with --force to install the pack again (~2 GB download)"
   else
     ok "already installed"

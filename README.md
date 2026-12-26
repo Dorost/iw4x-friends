@@ -66,6 +66,8 @@ The **IW4x** icon updates IW4x before every start, so you play the same version 
 
 The maps don't update by themselves. When the maps + bots pack changes, run the setup once more (or only `install-maps`, see above): it downloads the new pack (~2 GB) and skips everything else. Since November 2026 the pack has MW2's 10 DLC maps (Stimulus: Bailout, Salvage, Storm, Overgrown, Crash; Resurgence: Carnival, Fuel, Strike, Trailer Park, Vacant). Without them you can't join a server while it plays one of those.
 
+"You do not have this map" on a DLC map? IW4x became 64-bit in November 2026 and looks for these maps in another folder. Close the game and run `install-maps` once more: it moves them there, without a new download.
+
 ## Joining a game
 
 In the game, open **Server Browser → LAN** for a server on your network. For any server (LAN or internet), press `~` and type:
@@ -195,7 +197,7 @@ On the fleet, the bastion does the Telegram parts above itself: the mini app is 
 ## Repo layout
 
 - `scripts/windows/`, `scripts/mac/`, `scripts/linux/`: setup and helper scripts per system
-- `scripts/tools/`: maintenance (`task sync-config`, `task links`, `task telegram`) and `task vote-test`, a live test of the in-game "Next up" announcements
+- `scripts/tools/`: maintenance (`task sync-config`, `task links`, `task telegram`) and `task vote-test`, a live test of the in-game "Next up" announcements. `uv run scripts/tools/install-maps-test.py` tests `install-maps` on made-up game folders (CI runs it on Linux, macOS and Windows)
 - `deploy/`: the fleet: the bastion, the game servers it creates, their scripts and `fleet.toml` (see [Our servers: the fleet](#our-servers-the-fleet))
 - `config/`: shared game settings and classes, copied into the setup scripts by `task sync-config`
 - `services/ui/`: the server's web control page
