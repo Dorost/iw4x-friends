@@ -46,6 +46,14 @@ def test_api_needs_telegram_and_the_group(api):
     assert r.status_code == 200 and r.json()["tz"] == "Europe/Amsterdam"
 
 
+def test_members_get_in_after_the_group_became_a_supergroup(api):
+    client, bot, tg = api
+    tg.moved_to = -1002
+    assert client.get("/bot/api/me", headers=auth(AMIN)).status_code == 200
+    assert bot.chat_id == "-1002"
+    assert client.get("/bot/api/me", headers=auth(STRANGER)).status_code == 403
+
+
 def test_api_saves_slots_and_zone(api):
     client, _, _ = api
     r = client.put("/bot/api/slots", json={"slots": [[5, 20], [5, 21], [9, 1]]}, headers=auth(AMIN))

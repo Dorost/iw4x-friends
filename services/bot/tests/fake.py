@@ -20,12 +20,19 @@ class FakeTelegram:
         self.members = members if members is not None else set()
         self.no_dm = no_dm or set()  # users who never started the bot in private
         self.next_id = 100
+        self.moved_to: int | None = None  # GROUP became a supergroup, with this id
 
     async def call(self, method: str, wait: float = 20, **params):
         self.calls.append((method, params))
         if method == "getMe":
             return {"id": 123456, "username": "tonight_test_bot", "has_main_web_app": True}
         if method == "getChatMember":
+            if self.moved_to and str(params["chat_id"]) == GROUP:
+                raise TelegramError(
+                    400,
+                    "Bad Request: group chat was upgraded to a supergroup chat",
+                    {"migrate_to_chat_id": self.moved_to},
+                )
             if params["user_id"] in self.members:
                 return {"status": "member"}
             raise TelegramError(400, "Bad Request: user not found")

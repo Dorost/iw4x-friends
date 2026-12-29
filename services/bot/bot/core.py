@@ -131,6 +131,11 @@ class Bot:
                 m.get("is_member")
             )
         except TelegramError as e:
+            if migrate := e.parameters.get("migrate_to_chat_id"):
+                log.warning("the group has a new id, set TELEGRAM_CHAT_ID=%s", migrate)
+                self.chat_id = str(migrate)
+                self.members.clear()
+                return await self.is_member(user_id)
             if e.code != 400:  # 400: not in the group
                 raise
             ok = False
