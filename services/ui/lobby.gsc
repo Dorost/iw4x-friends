@@ -55,7 +55,12 @@ applyHardcore()
 {
 	setDvar( "g_hardcore", getDvarInt( "scr_hardcore" ) );
 	if ( getDvarInt( "scr_hardcore" ) )
+	{
+		// g_hardcore alone leaves the health at 100 with regen
+		setDvar( "scr_player_maxhealth", 30 );
+		setDvar( "scr_player_healthregentime", 0 );
 		return;
+	}
 	setDvar( "cg_drawTalk", 1 );
 	setDvar( "cg_drawCrosshair", 1 );
 	setDvar( "cg_drawCrosshairNames", 1 );
