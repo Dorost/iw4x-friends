@@ -151,7 +151,7 @@ FUN_RULES = {
     "scr_game_perks": ("Perks", "1", "perks from classes", ON_OFF),
     "scr_game_allowkillcam": ("Killcam", "1", "replay of your death", ON_OFF),
     # the game itself reads g_hardcore: lobby.gsc sets it from this one
-    "scr_hardcore": ("Hardcore", "0", "30 health without regen (unless Health is changed), no crosshair, almost no HUD", ON_OFF),
+    "scr_hardcore": ("Hardcore", "0", "30 health without regen (whatever Health says), no crosshair, almost no HUD", ON_OFF),
     "sv_hardcorekillcam": ("Killcam in hardcore", "1", "off = no killcam while Hardcore is on (lobby.gsc)", ON_OFF),
     "scr_team_fftype": ("Friendly fire", "0", "what happens when you shoot a teammate",
                         {"0": "off", "1": "on", "2": "reflect", "3": "shared"}),
@@ -161,7 +161,7 @@ FUN_RULES = {
 # cheat protected: the server ignores them from the config and rcon, so save_cfg also
 # writes a copy as sv_fun_<name> and lobby.gsc applies it from the game script
 CHEAT_DVARS = ("bg_fallDamageMinHeight", "bg_fallDamageMaxHeight")
-# what the stock hardcore modes change besides g_hardcore: set_hardcore
+# what the stock hardcore modes change besides g_hardcore: save_cfg, and lobby.gsc at every match start
 HARDCORE_HEALTH = {"scr_player_maxhealth": "30", "scr_player_healthregentime": "0"}
 # voice chat is always on, for everyone: both teams, dead or alive (lobby.gsc keeps g_deadChat on,
 # which the game turns off in modes with one life)
@@ -466,12 +466,10 @@ def fun_value(key: str, raw: str) -> str:
 
 
 def set_hardcore(v: dict[str, str], on: bool) -> None:
-    """Switches hardcore in v, with its health; a health picked in the Fun panel stays."""
+    """Switches hardcore in v. Off brings the normal health back; save_cfg sets hardcore's."""
     v["scr_hardcore"] = "1" if on else "0"
-    for key, low in HARDCORE_HEALTH.items():
-        normal = FUN_RULES[key][1]
-        if v.get(key, normal) == (normal if on else low):
-            v[key] = low if on else normal
+    if not on and HARDCORE_HEALTH.items() <= v.items():
+        v.update({key: FUN_RULES[key][1] for key in HARDCORE_HEALTH})
 
 
 def write_cfg(c: Config) -> None:
@@ -481,8 +479,8 @@ def write_cfg(c: Config) -> None:
     hardcore = v.get("scr_hardcore")
     for key in {**FUN_DVARS, **FUN_RULES}:
         v[key] = fun_value(key, c.fun.get(key, ""))
-    if v["scr_hardcore"] == "1" != hardcore:
-        set_hardcore(v, True)
+    if hardcore == "1" != v["scr_hardcore"]:
+        set_hardcore(v, False)  # the form still has hardcore's health
     v.update({
         "sv_hostname": clean(c.hostname),
         "sv_lanOnly": "1" if c.lan_only else "0",
@@ -503,6 +501,9 @@ def save_cfg(v: dict[str, str]) -> None:
     # always a lobby server: an old "party_enable 0" would end the lobby on "exec server.cfg"
     v["party_enable"] = "1"
     v.update(VOICE)
+    v.setdefault("sv_hardcorekillcam", FUN_RULES["sv_hardcorekillcam"][1])
+    if v.get("scr_hardcore") == "1":
+        v.update(HARDCORE_HEALTH)
     for key in ("sv_mapRotation", "lobby_playlist", "sv_hangout_enabled", "sv_vote_enabled"):  # left over from older versions
         v.pop(key, None)
     for key in CHEAT_DVARS:
@@ -667,8 +668,10 @@ def start_server() -> None:
         return
     last_alive = time.monotonic()
     install_lobby_gsc()
-    if CFG.exists() and ("scr_sd_winlimit" not in (v := read_cfg()) or not VOICE.items() <= v.items()):
-        save_cfg(v)  # a server.cfg from before the S&D Win limit default or voice for all gets them
+    if CFG.exists() and ("scr_sd_winlimit" not in (v := read_cfg()) or not VOICE.items() <= v.items()
+                         or "sv_hardcorekillcam" not in v
+                         or (v.get("scr_hardcore") == "1" and not HARDCORE_HEALTH.items() <= v.items())):
+        save_cfg(v)  # a server.cfg from before the S&D Win limit default, voice for all or hardcore's health gets them
     # g_logSync 1: games_mp.log gets every line right away, for the kill stats (Stats)
     args = ["-dedicated", "+set", "net_port", str(PORT), "+set", "rcon_timeout", str(RCON_TIMEOUT_MS),
             "+set", "g_logSync", "1", "+exec", "server.cfg"]

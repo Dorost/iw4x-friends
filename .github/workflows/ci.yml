@@ -33,6 +33,9 @@ jobs:
       - name: Lint web UI
         run: uvx ruff@0.17.2 check services/ui
 
+      - name: Web UI tests
+        run: uv run --no-project --with-requirements services/ui/app.py --with pytest pytest -q services/ui/tests
+
       - name: Planner bot tests and lint
         working-directory: services/bot
         run: |
