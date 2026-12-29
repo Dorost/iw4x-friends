@@ -99,11 +99,7 @@
       </div>
       <div>
         <span class="text-xs font-medium text-slate-600 flex items-center gap-1 mb-1.5"><svg class="w-3.5 h-3.5"><use href="#i-mic"/></svg>Voice chat</span>
-        <div class="grid grid-cols-3 gap-3 items-end">
-          <label class="flex items-center gap-2 text-xs pb-1.5"><input id="voice" type="checkbox" class="accent-sky-600">Voice on</label>
-          <label class="lbl">Who hears whom<select id="alltalk" class="inp"><option value="0">own team only</option><option value="1">everyone (all talk)</option></select></label>
-          <label class="flex items-center gap-2 text-xs pb-1.5"><input id="deadchat" type="checkbox" class="accent-sky-600">Dead can talk to living</label>
-        </div>
+        <p class="text-[11px] text-slate-400">Always on: everyone hears everyone, both teams, dead or alive.</p>
       </div>
       <div>
         <span class="text-xs font-medium text-slate-600 flex items-center gap-1 mb-1.5"><svg class="w-3.5 h-3.5"><use href="#i-bolt"/></svg>Fun</span>
@@ -228,7 +224,6 @@ function fillForm(c) {
   $('fun').innerHTML = funFields(S.fun_dvars, c.fun);
   $('funRules').innerHTML = funFields(S.fun_rules, c.fun);
   renderPresets();
-  $('voice').checked = c.voice; $('alltalk').value = c.alltalk ? '1' : '0'; $('deadchat').checked = c.deadchat;
   const opts = Object.entries(S.gametypes).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   $('gametype').innerHTML = opts; $('gametype').value = c.gametype;
   fillMaps(c.map);
@@ -328,7 +323,6 @@ function save(btn) {
   const body = {
     hostname: $('hostname').value, password: $('password').value, rcon_password: $('rcon_password').value,
     maxclients: +$('maxclients').value, lan_only: $('lan_only').checked,
-    voice: $('voice').checked, alltalk: $('alltalk').value === '1', deadchat: $('deadchat').checked,
     bots_fill: +$('bots_fill').value, bots_fill_mode: $('bots_fill_mode').value, bots_skill: $('bots_skill').value,
     fun: funFieldValues(),
   };
