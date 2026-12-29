@@ -150,7 +150,9 @@ FUN_RULES = {
     "scr_game_hardpoints": ("Killstreaks", "1", "killstreak rewards", ON_OFF),
     "scr_game_perks": ("Perks", "1", "perks from classes", ON_OFF),
     "scr_game_allowkillcam": ("Killcam", "1", "replay of your death", ON_OFF),
-    "scr_hardcore": ("Hardcore", "0", "low health, no HUD", ON_OFF),
+    # the game itself reads g_hardcore: lobby.gsc sets it from this one
+    "scr_hardcore": ("Hardcore", "0", "30 health without regen (unless Health is changed), no crosshair, almost no HUD", ON_OFF),
+    "sv_hardcorekillcam": ("Killcam in hardcore", "1", "off = no killcam while Hardcore is on (lobby.gsc)", ON_OFF),
     "scr_team_fftype": ("Friendly fire", "0", "what happens when you shoot a teammate",
                         {"0": "off", "1": "on", "2": "reflect", "3": "shared"}),
     "scr_player_maxhealth": ("Health", "100", "player health, 30 = one shot kills, 300 = tank", None),
@@ -159,6 +161,11 @@ FUN_RULES = {
 # cheat protected: the server ignores them from the config and rcon, so save_cfg also
 # writes a copy as sv_fun_<name> and lobby.gsc applies it from the game script
 CHEAT_DVARS = ("bg_fallDamageMinHeight", "bg_fallDamageMaxHeight")
+# what the stock hardcore modes change besides g_hardcore: set_hardcore
+HARDCORE_HEALTH = {"scr_player_maxhealth": "30", "scr_player_healthregentime": "0"}
+# voice chat is always on, for everyone: both teams, dead or alive (lobby.gsc keeps g_deadChat on,
+# which the game turns off in modes with one life)
+VOICE = {"sv_voice": "1", "sv_alltalk": "1", "g_deadChat": "1"}
 NO_FALL_DAMAGE = {"bg_fallDamageMinHeight": "9998", "bg_fallDamageMaxHeight": "9999"}
 # One-click Fun setups, in groups: group -> name -> (hint, dvars that differ from the
 # defaults). They only fill the fields; the numbers stay editable before Save.
@@ -428,9 +435,6 @@ def config_view() -> dict:
         "bots_fill": int(v.get("bots_manage_fill", "0")),
         "bots_fill_mode": v.get("bots_manage_fill_mode", "0"),
         "bots_skill": v.get("bots_skill", "0"),
-        "voice": v.get("sv_voice", "0") == "1",  # off on dedicated servers unless set
-        "alltalk": v.get("sv_alltalk", "0") == "1",
-        "deadchat": v.get("g_deadChat", "0") == "1",
     }
 
 
@@ -443,9 +447,6 @@ class Config(BaseModel):
     fun: dict[str, str] = {}
     bots_fill: int
     bots_fill_mode: str
-    voice: bool = True
-    alltalk: bool = False
-    deadchat: bool = False
     bots_skill: str
 
 
@@ -464,12 +465,24 @@ def fun_value(key: str, raw: str) -> str:
     return val
 
 
+def set_hardcore(v: dict[str, str], on: bool) -> None:
+    """Switches hardcore in v, with its health; a health picked in the Fun panel stays."""
+    v["scr_hardcore"] = "1" if on else "0"
+    for key, low in HARDCORE_HEALTH.items():
+        normal = FUN_RULES[key][1]
+        if v.get(key, normal) == (normal if on else low):
+            v[key] = low if on else normal
+
+
 def write_cfg(c: Config) -> None:
     if c.bots_skill not in BOT_SKILLS or c.bots_fill_mode not in ("0", "1"):
         raise HTTPException(400, "invalid bot settings")
     v = read_cfg()
+    hardcore = v.get("scr_hardcore")
     for key in {**FUN_DVARS, **FUN_RULES}:
         v[key] = fun_value(key, c.fun.get(key, ""))
+    if v["scr_hardcore"] == "1" != hardcore:
+        set_hardcore(v, True)
     v.update({
         "sv_hostname": clean(c.hostname),
         "sv_lanOnly": "1" if c.lan_only else "0",
@@ -482,9 +495,6 @@ def write_cfg(c: Config) -> None:
         "bots_skill": c.bots_skill,
         "bots_manage_fill_kick": "1",                  # remove bots when players join or the number goes down
         "bots_main_waitForHostTime": "0",              # a dedicated server has no host: don't wait 10 s for one
-        "sv_voice": "1" if c.voice else "0",          # voice chat on/off
-        "sv_alltalk": "1" if c.alltalk else "0",      # 1: everyone hears everyone, 0: own team only
-        "g_deadChat": "1" if c.deadchat else "0",     # dead players can talk to the living
     })
     save_cfg(v)
 
@@ -492,6 +502,7 @@ def write_cfg(c: Config) -> None:
 def save_cfg(v: dict[str, str]) -> None:
     # always a lobby server: an old "party_enable 0" would end the lobby on "exec server.cfg"
     v["party_enable"] = "1"
+    v.update(VOICE)
     for key in ("sv_mapRotation", "lobby_playlist", "sv_hangout_enabled", "sv_vote_enabled"):  # left over from older versions
         v.pop(key, None)
     for key in CHEAT_DVARS:
@@ -656,8 +667,8 @@ def start_server() -> None:
         return
     last_alive = time.monotonic()
     install_lobby_gsc()
-    if CFG.exists() and "scr_sd_winlimit" not in (v := read_cfg()):
-        save_cfg(v)  # a server.cfg from before the S&D Win limit default gets it
+    if CFG.exists() and ("scr_sd_winlimit" not in (v := read_cfg()) or not VOICE.items() <= v.items()):
+        save_cfg(v)  # a server.cfg from before the S&D Win limit default or voice for all gets them
     # g_logSync 1: games_mp.log gets every line right away, for the kill stats (Stats)
     args = ["-dedicated", "+set", "net_port", str(PORT), "+set", "rcon_timeout", str(RCON_TIMEOUT_MS),
             "+set", "g_logSync", "1", "+exec", "server.cfg"]
@@ -1180,6 +1191,7 @@ def tg_state(request: Request):
         "maps": [{k: m[k] for k in ("id", "name", "stock", "dlc", "sd")} for m in (st["maps"] if st else [])],
         "modes": [{"id": k, "name": v} for k, v in APP_MODES.items()],
         "bot_settings": tg_bot_settings((st or {}).get("config") or config_view()),
+        "rules": tg_rules_view(read_cfg()),
         "bot_skills": [{"id": k, "name": BOT_SKILL_NAMES.get(k, k)} for k in BOT_SKILLS],
     }
 
@@ -1189,6 +1201,11 @@ BOT_SKILL_NAMES = {"0": "Mixed", "9": "Random"}  # short names for BOT_SKILLS, t
 
 def tg_bot_settings(c: dict) -> dict:
     return {"fill": c["bots_fill"], "add": c["bots_fill_mode"] == "1", "skill": c["bots_skill"]}
+
+
+def tg_rules_view(v: dict[str, str]) -> dict:
+    """The saved rules, which the next match starts with."""
+    return {"hardcore": v.get("scr_hardcore") == "1", "killcam": v.get("sv_hardcorekillcam", "1") == "1"}
 
 
 class Bots(BaseModel):
@@ -1267,6 +1284,36 @@ def tg_restart(request: Request):
     rcon("fast_restart")
     changed()
     print(f"telegram app: {user.get('id')} {user.get('first_name')!r}: fast restart on {live['map']}", flush=True)
+    return {"ok": True}
+
+
+class Rules(BaseModel):
+    hardcore: bool
+    killcam: bool  # the killcam while hardcore is on
+    now: bool  # True: restart the running match with them, False: from the next match
+
+
+@app.post("/tg/api/rules")
+def tg_rules(r: Rules, request: Request):
+    """Hardcore, and the killcam in it. The game reads them when a match starts."""
+    user = telegram_user(request)
+    if r.now and not ((live := live_status()) and live["in_game"]):
+        raise HTTPException(409, "no match running")
+    v = read_cfg()
+    if r.hardcore != (v.get("scr_hardcore") == "1"):
+        set_hardcore(v, r.hardcore)
+    v["sv_hardcorekillcam"] = "1" if r.killcam else "0"
+    if r.hardcore and r.killcam:
+        v["scr_game_allowkillcam"] = "1"  # a Fun preset may have turned every killcam off
+    save_cfg(v)  # the end of a match runs exec server.cfg
+    if r.now:
+        # only these: exec server.cfg would also bring the next match's mode
+        for key in ("scr_hardcore", "sv_hardcorekillcam", "scr_game_allowkillcam", *HARDCORE_HEALTH):
+            rcon(f"set {key} {v.get(key, FUN_RULES[key][1])}")
+        rcon("fast_restart")
+    changed()
+    print(f"telegram app: {user.get('id')} {user.get('first_name')!r}: hardcore {r.hardcore}, "
+          f"killcam in hardcore {r.killcam}, {'now' if r.now else 'next match'}", flush=True)
     return {"ok": True}
 
 

@@ -79,6 +79,14 @@
   .stepper > div { flex: 1; }
   .stepper button { width: 52px; height: 52px; border-radius: 50%; font-size: 26px; line-height: 1; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
   .stepper button:disabled { opacity: .35; cursor: default; }
+  .switch { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 2px; text-align: left; }
+  .switch + .switch { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--sep); }
+  .switch span { flex: 1; }
+  .switch i { flex: none; position: relative; width: 48px; height: 28px; border-radius: 99px; background: color-mix(in srgb, var(--hint) 40%, transparent); transition: background .15s; }
+  .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch.on i { background: var(--accent); }
+  .switch.on i::after { transform: translateX(20px); }
+  .switch:disabled { opacity: .45; cursor: default; }
   .count { font-size: 40px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .note { margin: 10px 4px 0; }
 
@@ -107,7 +115,9 @@ const PLAN = "__PLAN__";  // the planner bot's Plan page (services/bot)
 const app = document.getElementById("app");
 const states = {};  // server -> its /tg/api/state, or {error, code}
 let view = null;    // the open screen: {kind: "map", base, mode, map} or {kind: "bots", base, fill, add, skill}
+                    // or {kind: "rules", base, match, hardcore, killcam}
 let busy = false;
+const RULES_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8c0 2.8 1.4 4.8 3.5 6v3h9v-3c2.1-1.2 3.5-3.2 3.5-6a8 8 0 0 0-8-8zM10.5 20v-2.5M13.5 20v-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="11.5" r="1.6" fill="currentColor"/><circle cx="15" cy="11.5" r="1.6" fill="currentColor"/></svg>';
 const BOT_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8V4M9 13h.01M15 13h.01M2 13v2M22 13v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
@@ -191,6 +201,7 @@ async function submit(btn, working, request, done) {
     btn.textContent = label;
     app.querySelectorAll(".actions button").forEach(b => b.disabled = false);
     if (view.kind === "map") updatePicker();
+    if (view.kind === "rules") updateRules();
     toast(e.message, true);
   }
 }
@@ -234,6 +245,7 @@ function card(base, s, i) {
       <div class="row">
         <button class="primary" onclick="openPicker(${i})" ${s.status === "offline" ? "disabled" : ""}>Change map or mode</button>
         <button class="secondary icon" onclick="openBots(${i})" aria-label="Bots" title="Bots">${BOT_ICON}</button>
+        ${s.rules ? `<button class="secondary icon" onclick="openRules(${i})" aria-label="Hardcore" title="Hardcore">${RULES_ICON}</button>` : ""}
       </div></div>
   </section>`;
 }
@@ -335,6 +347,43 @@ function saveBots() {
   const {base, fill, add, skill} = view;
   submit(document.getElementById("save"), "Saving…", () => api(base, "/tg/api/bots", {fill, add, skill}),
     `${states[base].name}: bots saved`);
+}
+
+// ---------- hardcore ----------
+
+function openRules(i) {
+  const base = SERVERS[i], s = states[base];
+  openView({kind: "rules", base, match: s.status === "match", ...s.rules}, `
+    <header><h1>Hardcore</h1><div class="hint">${esc(s.name)}</div></header>
+    <div class="panel">
+      <button class="switch" role="switch" data-rule="hardcore" onclick="flipRule(this)"><span><b>Hardcore mode</b><br><span class="hint">30 health without regen, no crosshair, almost no HUD</span></span><i></i></button>
+      <button class="switch" role="switch" data-rule="killcam" onclick="flipRule(this)"><span><b>Killcam in hardcore</b><br><span class="hint">Replay of your death, also with hardcore on</span></span><i></i></button>
+    </div>
+    <div class="hint note">Next match: the running match stays as it is. Restart now: the same map and mode from the start, scores reset.</div>
+    <div class="actions">
+      <button class="secondary" id="next" onclick="saveRules(false)">Next match</button>
+      <button class="primary" id="now" onclick="saveRules(true)">Restart now</button>
+    </div>`);
+  updateRules();
+}
+
+function flipRule(el) { if (!busy) { view[el.dataset.rule] = !view[el.dataset.rule]; updateRules(); tick(); } }
+
+function updateRules() {
+  app.querySelectorAll(".switch").forEach(b => {
+    b.classList.toggle("on", view[b.dataset.rule]);
+    b.setAttribute("aria-checked", view[b.dataset.rule]);
+  });
+  app.querySelector('[data-rule="killcam"]').disabled = !view.hardcore;
+  document.getElementById("now").disabled = !view.match;
+}
+
+function saveRules(now) {
+  if (busy) return;
+  const {base, hardcore, killcam} = view;
+  submit(document.getElementById(now ? "now" : "next"), now ? "Restarting…" : "Saving…",
+    () => api(base, "/tg/api/rules", {hardcore, killcam, now}),
+    `${states[base].name}: hardcore ${hardcore ? "on" : "off"}${now ? "" : " from the next match"}`);
 }
 
 // ---------- start ----------

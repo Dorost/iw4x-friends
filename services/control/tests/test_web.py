@@ -219,6 +219,21 @@ def test_mini_app_fast_restart_goes_to_the_server(web):
     assert orch.nodes.requests == [("10.66.0.11", "POST", "/tg/api/restart")]
 
 
+def test_mini_app_hardcore_goes_to_the_server(web):
+    client, orch, _, _ = web
+    rules = {"hardcore": True, "killcam": True, "now": False}
+    assert client.post("/tg/api/servers/nl/rules", headers=tma(AMIN), json=rules).status_code == 409
+    running(orch)
+    orch.nodes.requests.clear()
+    assert (
+        client.post("/tg/api/servers/nl/rules", headers=tma(STRANGER), json=rules).status_code
+        == 403
+    )
+    assert client.post("/tg/api/servers/nl/rules", headers=tma(AMIN), json=rules).status_code == 200
+    assert orch.nodes.requests == [("10.66.0.11", "POST", "/tg/api/rules")]
+    assert orch.nodes.bodies[-1] == rules
+
+
 def test_mini_app_kick_goes_to_the_server_and_the_group_hears_it(web):
     client, orch, _, _ = web
     kick = {"num": 3, "guid": "abc123"}

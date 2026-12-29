@@ -144,6 +144,7 @@ class FakeNodes:
             "modes": [{"id": "war", "name": "Team Deathmatch"}],
             "bot_settings": {"fill": 4, "add": False, "skill": "0"},
             "bot_skills": [{"id": "0", "name": "Mixed"}],
+            "rules": {"hardcore": False, "killcam": True},
         }
 
     async def request(self, ip, token, method, path, body=None, user=None) -> httpx.Response:

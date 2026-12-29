@@ -508,7 +508,7 @@ def routes(
         who = user.get("first_name") or str(user["id"])
         if action in ("boot", "shutdown", "public", "protect"):
             return await act(name, action, f"{who} in Telegram")
-        if action not in ("play", "bots", "restart", "kick"):
+        if action not in ("play", "bots", "rules", "restart", "kick"):
             raise HTTPException(404, "no such action")
         spec, row = running(name)
         try:
