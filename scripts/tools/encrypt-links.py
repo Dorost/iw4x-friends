@@ -30,6 +30,7 @@ ITERATIONS = 200_000
 # script -> the line holding the encrypted links
 TARGETS = {
     "mac/setup.sh": re.compile(r'^LINKS_ENC=".*"$', re.MULTILINE),
+    "mac/setup-wine.sh": re.compile(r'^LINKS_ENC=".*"$', re.MULTILINE),
     "linux/setup.sh": re.compile(r'^LINKS_ENC=".*"$', re.MULTILINE),
     "linux/setup-game.sh": re.compile(r'^LINKS_ENC=".*"$', re.MULTILINE),
     "mac/install-maps.sh": re.compile(r'^LINKS_ENC=".*"$', re.MULTILINE),

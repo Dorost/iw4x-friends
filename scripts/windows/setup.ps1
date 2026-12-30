@@ -316,6 +316,13 @@ if (Test-Path (Join-Path $game $MarkConfigured)) {
     New-Item -ItemType File -Force -Path (Join-Path $game $MarkConfigured) | Out-Null
 }
 
+# Laptops with two GPUs: run the game on the fast one (Settings > System > Display > Graphics >
+# High performance). Per user, no admin needed; ignored on PCs with one GPU
+$gpuKey = "HKCU:\Software\Microsoft\DirectX\UserGpuPreferences"
+if (-not (Test-Path $gpuKey)) { New-Item -Path $gpuKey -Force | Out-Null }
+Set-ItemProperty -Path $gpuKey -Name (Join-Path $game "iw4x.exe") -Value "GpuPreference=2;"
+Ok "graphics: high performance GPU"
+
 # Shared game settings (lowest graphics, no hitches when hit). Loaded on every start via
 # "+exec client_tweaks.cfg", so they also cover settings the game itself never saves.
 # BEGIN client.cfg (generated from config/client.cfg by scripts/tools/sync-config.py, don't edit here)
@@ -330,7 +337,7 @@ $ClientCfg = @'
 seta r_fullscreen "1"
 seta r_noborder "0"
 seta r_vsync "0"
-seta com_maxfps "85"
+seta com_maxfps "120"
 
 // lowest textures
 seta r_picmip "3"

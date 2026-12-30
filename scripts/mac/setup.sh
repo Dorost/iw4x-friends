@@ -355,7 +355,7 @@ CLIENT_CFG=$(cat <<'CFG'
 seta r_fullscreen "1"
 seta r_noborder "0"
 seta r_vsync "0"
-seta com_maxfps "85"
+seta com_maxfps "120"
 
 // lowest textures
 seta r_picmip "3"

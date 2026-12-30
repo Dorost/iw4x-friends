@@ -345,7 +345,7 @@ CLIENT_CFG=$(cat <<'CFG'
 seta r_fullscreen "1"
 seta r_noborder "0"
 seta r_vsync "0"
-seta com_maxfps "85"
+seta com_maxfps "120"
 
 // lowest textures
 seta r_picmip "3"
@@ -630,7 +630,12 @@ cd "$GAME" || exit 1
 command -v notify-send >/dev/null && notify-send IW4x "Checking for updates..."
 wine iw4x-launcher.exe --arch x86 --skip-launch --no-shortcuts --no-connect-protocol < /dev/null \
   || echo "IW4x update failed, starting the installed version"
+# After updating itself the launcher starts its new copy in the background and returns:
+# wait for that one to finish updating IW4x before moving files and starting the game
+while pgrep -f 'iw4x-launcher\.exe' >/dev/null; do sleep 1; done
 [[ -f zlib1.dll ]] && mv -f zlib1.dll zlib1.dll.x64
+# Feral GameMode, when installed, puts the CPU in performance mode while the game runs
+command -v gamemoderun >/dev/null && exec gamemoderun wine iw4x.exe +exec client_tweaks.cfg "\$@"
 exec wine iw4x.exe +exec client_tweaks.cfg "\$@"
 EOF
 chmod +x "$launcher"
